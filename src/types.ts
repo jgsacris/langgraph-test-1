@@ -2,7 +2,7 @@ import { Annotation } from '@langchain/langgraph';
 
 export type MessageType = 'Feedback' | 'Support' | 'Spam' | 'Other';
 
-export type SupportType = 'Bug' | 'TechnicalQuesiton';
+export type SupportType = 'Bug' | 'TechnicalQuestion';
 
 export type Message = {
   sender: string;
@@ -12,7 +12,7 @@ export type Message = {
 export type Feedback = {
   userId?: string;
   text: string;
-  isPossitive: boolean;
+  isPositive: boolean;
 };
 
 export type Support = {
@@ -22,7 +22,7 @@ export type Support = {
     description: string;
     severity: 'high' | 'medium' | 'low';
   };
-  techinacalQuestion?: {
+  technicalQuestion?: {
     question: string;
     answer?: string;
     links: string[];

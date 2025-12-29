@@ -1,4 +1,4 @@
-import { State, Update } from './types';
+import type { State, Update } from './types';
 import { z } from 'zod';
 import { getUserFromEmail, helpcenterResponse } from './utils';
 import { llm } from './model';
@@ -13,7 +13,7 @@ import { llm } from './model';
  */
 
 export const processMessage = async (state: State): Promise<Update> => {
-  const strucuredLlm = llm.withStructuredOutput(
+  const structuredLlm = llm.withStructuredOutput(
     z.object({
       type: z
         .enum(['Support', 'Feedback', 'Spam', 'Other'])
@@ -23,11 +23,11 @@ export const processMessage = async (state: State): Promise<Update> => {
       reason: z.string().describe('The reason why the email type was selected'),
     }),
   );
-  const response = await strucuredLlm.invoke([
+  const response = await structuredLlm.invoke([
     [
       'system',
       `You are an expert email-analyzer AI.
-    You are given emails and you categorize them into one of the avaialble categories.
+    You are given emails and you categorize them into one of the available categories.
     You answer with a json with the following structure: 
     {
         type: 'Support' | 'Feedback' | 'Spam' | 'Other',
@@ -43,12 +43,12 @@ export const processMessage = async (state: State): Promise<Update> => {
   };
 };
 
-export const processSuppot = async (state: State): Promise<Update> => {
+export const processSupport = async (state: State): Promise<Update> => {
   const userId = getUserFromEmail(state.message.sender) || '';
-  const strucuredLlm = llm.withStructuredOutput(
+  const structuredLlm = llm.withStructuredOutput(
     z.object({
       type: z
-        .enum(['Bug', 'TechnicalQuesiton'])
+        .enum(['Bug', 'TechnicalQuestion'])
         .describe('If the support request is a bug or a technical question'),
       reason: z
         .string()
@@ -58,14 +58,14 @@ export const processSuppot = async (state: State): Promise<Update> => {
     }),
   );
 
-  const response = await strucuredLlm.invoke([
+  const response = await structuredLlm.invoke([
     [
       'system',
       `You are an expert support request analyzer AI.
         You are given a support request and need to decide if this is a bug or a technical question.
         You answer with a json with the following structure:
         {
-            type: 'Bug' | 'TechnicalQuesiton'
+            type: 'Bug' | 'TechnicalQuestion'
             reason: string
         }
         `,
@@ -81,6 +81,41 @@ export const processSuppot = async (state: State): Promise<Update> => {
   };
 };
 
+export const processFeedback = async (state: State): Promise<Update> => {
+  const userId = getUserFromEmail(state.message.message) || '';
+
+  const structuredLlm = llm.withStructuredOutput(
+    z.object({
+      isPositive: z
+        .boolean()
+        .describe('Whether the feedback was positive or not'),
+    }),
+  );
+
+  const response = await structuredLlm.invoke([
+    [
+      'system',
+      `You are an expert sentiment analysis AI.
+      You process feedback a company received and have to decide if it was positive or negative.
+      You answer with a json of this structure: {
+        isPositive: boolean,
+        reason: string
+      }`,
+    ],
+    ['human', state.message.message],
+  ]);
+
+  console.log('Process Feedback Result', response);
+
+  return {
+    feedback: {
+      isPositive: response.isPositive,
+      userId: userId,
+      text: state.message.message,
+    },
+  };
+};
+
 export const processOther = async (state: State): Promise<Update> => {
   console.log('Process Other: Send email to support staff', state.message);
   return {};
@@ -91,7 +126,7 @@ Spam messages are just ignored.
 */
 
 export const supportBug = async (state: State): Promise<Update> => {
-  const strucuredLlm = llm.withStructuredOutput(
+  const structuredLlm = llm.withStructuredOutput(
     z.object({
       severity: z
         .enum(['high', 'medium', 'low'])
@@ -100,7 +135,7 @@ export const supportBug = async (state: State): Promise<Update> => {
       reason: z.string().describe('The reason why the severity was selected'),
     }),
   );
-  const response = await strucuredLlm.invoke([
+  const response = await structuredLlm.invoke([
     [
       'system',
       `You are an expert bug report handler AI.
@@ -126,10 +161,40 @@ export const supportBug = async (state: State): Promise<Update> => {
   };
 };
 
-export const supportTechincalQuestion = async (
+export const bugSeverityLow = async (state: State): Promise<Update> => {
+  // todo create a new ticket
+  console.log(
+    'Creating a new ticket, Severity low',
+    state.support.bug?.description,
+  );
+  return {};
+};
+
+export const bugSeverityMedium = async (state: State): Promise<Update> => {
+  // todo create a new ticket & send slack channel
+  console.log(
+    'Creating a new ticket, Severity medium',
+    state.support.bug?.description,
+  );
+  console.log('Send notification about ticket in the developer channel');
+  return {};
+};
+export const bugSeverityHigh = async (state: State): Promise<Update> => {
+  // todo create a new ticket & send message to staff on support duty
+  console.log(
+    'Creating a new ticket, Severity high',
+    state.support.bug?.description,
+  );
+  console.log(
+    'Searching for staff on support duty and send notification via slack',
+  );
+  return {};
+};
+
+export const supportTechnicalQuestion = async (
   state: State,
 ): Promise<Update> => {
-  const strucuredLlm = llm.withStructuredOutput(
+  const structuredLlm = llm.withStructuredOutput(
     z.object({
       answer: z.string().describe('A answer based on the provided documents'),
       answerFound: z
@@ -139,11 +204,11 @@ export const supportTechincalQuestion = async (
     }),
   );
 
-  const response = await strucuredLlm.invoke([
+  const response = await structuredLlm.invoke([
     [
       'system',
       `You are given an answer from the user and the search result from the help center.
-        Answer the user question using results from the helpcenter, if theres nothing useful in the results set answeresFound false.
+        Answer the user question using results from the helpcenter, if theres nothing useful in the results set answersFound false.
         You answer with a json with the following structure: {
             answer: string,
             answerFound: boolean
@@ -165,7 +230,7 @@ export const supportTechincalQuestion = async (
   return {
     support: {
       ...state.support,
-      techinacalQuestion: {
+      technicalQuestion: {
         question: state.message.message,
         answer: response.answer,
         links: helpcenterResponse.map((i) => i.link),
@@ -173,4 +238,45 @@ export const supportTechincalQuestion = async (
       },
     },
   };
+};
+
+export const feedbackPositive = async (state: State): Promise<Update> => {
+  console.log('Send feedback to feedback slack channel');
+  return {};
+};
+
+export const feedbackNegative = async (state: State): Promise<Update> => {
+  console.log('Send feedback to feedback slack channel');
+  console.log('Notify PM about negative feedback');
+  return {};
+};
+
+export const draftEmail = async (state: State): Promise<Update> => {
+  if (state.messageType === 'Feedback' && state.feedback.isPositive) {
+    console.log('EMAIL: Thank you so much ❤️');
+  }
+
+  if (state.messageType === 'Feedback' && !state.feedback.isPositive) {
+    console.log(
+      'EMAIL: Thank you for your feedback, we will look into it asap',
+    );
+  }
+
+  if (state.messageType === 'Support' && state.support.bug) {
+    console.log('EMAIL: Our team is on it');
+  }
+
+  if (state.messageType === 'Support' && state.support.technicalQuestion) {
+    if (state.support.technicalQuestion.answerFound) {
+      console.log(`EMAIL: 
+        ${state.support.technicalQuestion.answer}
+        
+        Links: ${state.support.technicalQuestion.links.join(', ')}
+        `);
+    } else {
+      console.log('EMAIL: Our team will reach out to you asap');
+    }
+  }
+
+  return {};
 };

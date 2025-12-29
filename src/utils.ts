@@ -7,9 +7,9 @@ export function getUserFromEmail(email: string) {
 }
 
 const domailToId: Record<string, string> = {
-  'meta.com': '1',
-  'instagram.com': '3',
-  'mc-donalds.com': '1231',
+  'outlook.com': '1',
+  'gmail.com': '3',
+  'dynatrace.com': '1231',
 };
 
 export const helpcenterResponse = [
